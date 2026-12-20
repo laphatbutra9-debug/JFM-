@@ -1,0 +1,30 @@
+name: Build ESP32 CYD Bin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "TFT_eSPI" "XPT2046_Touchscreen"
+          python3 -c '
+          p = "/home/runner/Arduino/libraries/TFT_eSPI/User_Setup_Select.h"
+          s = open(p).read()
+          s = s.replace("#include <User_Setup.h>", "//#include <User_Setup.h>\n#include <User_Setups/Setup42_ILI9341_ESP32.h>")
+          open(p, "w").write(s)
+          ' || true
+          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app --build-property "compiler.cpp.extra_flags=-DUSER_SETUP_LOADED -DILI9341_2_DRIVER -DTFT_WIDTH=240 -DTFT_HEIGHT=320 -DTFT_MISO=12 -DTFT_MOSI=13 -DTFT_SCLK=14 -DTFT_CS=15 -DTFT_DC=2 -DTFT_RST=-1 -DTFT_BL=21 -DTFT_BACKLIGHT_ON=HIGH -DSPI_FREQUENCY=40000000" --output-dir ./build JFM_Smart_Gauge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jfm-gauge-bin
+          path: ./build/*.bin
